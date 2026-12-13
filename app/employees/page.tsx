@@ -1,1 +1,83 @@
-"use client";import{useEffect,useState}from"react";import{createClient}from"@/lib/supabase/client";type Emp={id:string;full_name:string;position:string;max_weekly_hours:number;availability:string[]};const roles=["Restaurant Manager","Donut Experience Leader","Shift Manager","Crew Trainer","Crew","Maintenance Crew","Crew Flex","Barista"];const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];export default function Employees(){const[rows,setRows]=useState<Emp[]>([]),[name,setName]=useState(""),[role,setRole]=useState("Crew"),[hours,setHours]=useState(40),[avail,setAvail]=useState(days),[msg,setMsg]=useState("");const db=createClient();async function load(){const{data,error}=await db.from("employees").select("*").order("full_name");if(error)setMsg(error.message);else setRows(data||[])}useEffect(()=>{load()},[]);async function add(e:React.FormEvent){e.preventDefault();const{data:{user}}=await db.auth.getUser();if(!user){setMsg("Please sign in again.");return}const{error}=await db.from("employees").insert({user_id:user.id,full_name:name.trim(),position:role,max_weekly_hours:hours,availability:avail,is_active:true});if(error)setMsg(error.message);else{name&&setName("");setMsg("Employee saved.");load()}}async function del(id:string){if(confirm("Delete this employee?")){const{error}=await db.from("employees").delete().eq("id",id);if(error)setMsg(error.message);else load()}}return <><header className="header"><div className="headerinner"><h1>Employee management</h1><a href="/dashboard">Dashboard</a></div></header><main className="shell"><section className="card"><h2>Add employee</h2><form onSubmit={add}><label>Full name</label><input required value={name} onChange={e=>setName(e.target.value)} placeholder="Employee full name"/><label>Position</label><select value={role} onChange={e=>setRole(e.target.value)}>{roles.map(x=><option key={x}>{x}</option>)}</select><label>Maximum planned hours per week</label><input type="number" min="1" max="70" value={hours} onChange={e=>setHours(+e.target.value)}/><label>Available days</label><div className="row">{days.map(d=><label key={d}><input style={{width:"auto"}} type="checkbox" checked={avail.includes(d)} onChange={()=>setAvail(v=>v.includes(d)?v.filter(x=>x!==d):[...v,d])}/>{d}</label>)}</div><button disabled={!avail.length}>Save employee</button></form><p className="muted">{msg}</p></section><section className="card"><h2>Employees ({rows.length})</h2><div style={{overflowX:"auto"}}><table><thead><tr><th>Name</th><th>Position</th><th>Max hours</th><th>Availability</th><th></th></tr></thead><tbody>{rows.map(e=><tr key={e.id}><td>{e.full_name}</td><td>{e.position}</td><td>{e.max_weekly_hours}</td><td>{(e.availability||[]).join(", ")}</td><td><button className="secondary" onClick={()=>del(e.id)}>Delete</button></td></tr>)}</tbody></table></div></section></main></>}
+"use client";
+import {useEffect, useState} from "react";
+import {createClient} from "@/lib/supabase/client";
+import {getActiveStore, type ActiveStore} from "@/lib/store";
+
+type Emp = {id: string; full_name: string; position: string; max_weekly_hours: number; availability: string[]};
+const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export default function Employees() {
+  const db = createClient();
+  const [store, setStore] = useState<ActiveStore | null>(null);
+  const [roles, setRoles] = useState<string[]>([]);
+  const [rows, setRows] = useState<Emp[]>([]);
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("");
+  const [hours, setHours] = useState(40);
+  const [avail, setAvail] = useState<string[]>(days);
+  const [msg, setMsg] = useState("");
+
+  async function load(storeId: string) {
+    const {data, error} = await db.from("employees").select("*").eq("store_id", storeId).order("full_name");
+    if (error) setMsg(error.message); else setRows(data || []);
+  }
+
+  useEffect(() => {
+    (async () => {
+      const s = await getActiveStore(db);
+      if (!s) { location.href = "/onboarding"; return; }
+      setStore(s);
+      const {data} = await db.from("positions").select("name").eq("store_id", s.id).order("sort_order");
+      const names = (data || []).map((p: {name: string}) => p.name);
+      setRoles(names);
+      setRole(names[0] || "");
+      load(s.id);
+    })();
+  }, []);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!store) return;
+    const {data: {user}} = await db.auth.getUser();
+    if (!user) { setMsg("Please sign in again."); return; }
+    const {error} = await db.from("employees").insert({
+      user_id: user.id, store_id: store.id, full_name: name.trim(), position: role,
+      max_weekly_hours: hours, availability: avail, is_active: true,
+    });
+    if (error) setMsg(error.message); else { setName(""); setMsg("Employee saved."); load(store.id); }
+  }
+
+  async function del(id: string) {
+    if (!store) return;
+    if (confirm("Delete this employee?")) {
+      const {error} = await db.from("employees").delete().eq("id", id);
+      if (error) setMsg(error.message); else load(store.id);
+    }
+  }
+
+  return <>
+    <header className="header"><div className="headerinner"><h1>Employees</h1><a href="/dashboard" style={{color: "white"}}>Dashboard</a></div></header>
+    <main className="shell">
+      <section className="card">
+        <h2>Add employee</h2>
+        <form onSubmit={add}>
+          <label>Full name</label>
+          <input required value={name} onChange={e => setName(e.target.value)} placeholder="Employee full name" />
+          <label>Position</label>
+          <select value={role} onChange={e => setRole(e.target.value)}>{roles.map(x => <option key={x}>{x}</option>)}</select>
+          <label>Maximum planned hours per week</label>
+          <input type="number" min="1" max="70" value={hours} onChange={e => setHours(+e.target.value)} />
+          <label>Available days</label>
+          <div className="row">{days.map(d => <label key={d}><input style={{width: "auto"}} type="checkbox" checked={avail.includes(d)} onChange={() => setAvail(v => v.includes(d) ? v.filter(x => x !== d) : [...v, d])} />{d} </label>)}</div>
+          <button disabled={!avail.length || !role}>Save employee</button>
+        </form>
+        <p className="muted">{msg}</p>
+      </section>
+      <section className="card">
+        <h2>Employees ({rows.length})</h2>
+        <div style={{overflowX: "auto"}}><table><thead><tr><th>Name</th><th>Position</th><th>Max hours</th><th>Availability</th><th></th></tr></thead>
+          <tbody>{rows.map(e => <tr key={e.id}><td>{e.full_name}</td><td>{e.position}</td><td>{e.max_weekly_hours}</td><td>{(e.availability || []).join(", ")}</td><td><button className="secondary" onClick={() => del(e.id)}>Delete</button></td></tr>)}</tbody></table></div>
+      </section>
+    </main>
+  </>;
+}
