@@ -88,7 +88,7 @@ export default function SchedulePage() {
         <input type="date" value={week} onChange={e => e.target.value && setWeek(e.target.value)} />
         <button onClick={generate} disabled={busy}>{busy ? "Creating..." : saved ? "Create again" : "Create schedule"}</button>
         <p className="muted">{msg}</p>
-        <p className="muted">{emps.length} active employees. Rules used: weekends are filled first and everyone works a weekend day when there is enough staff, shifts are mixed through the week, only available days, max weekly hours, 10 hours rest between shifts, at least 2 days off a week, one shift per day.</p>
+        <p className="muted">{emps.length} active employees. Rules used: every person gets 2 days off in a row, shifts only move forward (Morning, then Afternoon, then Night) so people can rest, weekends are always staffed, only available days, max weekly hours, 10 hours rest between shifts, one shift per day.</p>
       </section>
       {gaps.length > 0 && <section className="card noprint">
         <h3>Short of staff</h3>
