@@ -56,7 +56,7 @@ export default function SchedulePage() {
     if (!emps.length) { setMsg("Add employees first."); return; }
     if (!shifts.length) { setMsg("This store has no shift times."); return; }
     setBusy(true);
-    const r = generateSchedule(emps, shifts);
+    const r = generateSchedule(emps, shifts, week);
     const {data: old} = await db.from("schedules").select("id").eq("store_id", store.id).eq("week_start", week).maybeSingle();
     if (old) await db.from("schedules").delete().eq("id", old.id);
     const {data: sc, error} = await db.from("schedules").insert({store_id: store.id, week_start: week}).select("id").single();
@@ -88,7 +88,7 @@ export default function SchedulePage() {
         <input type="date" value={week} onChange={e => e.target.value && setWeek(e.target.value)} />
         <button onClick={generate} disabled={busy}>{busy ? "Creating..." : saved ? "Create again" : "Create schedule"}</button>
         <p className="muted">{msg}</p>
-        <p className="muted">{emps.length} active employees. Rules used: only available days, max weekly hours, 10 hours rest between shifts, at least 2 days off a week, one shift per day.</p>
+        <p className="muted">{emps.length} active employees. Rules used: weekends are filled first and everyone works a weekend day when there is enough staff, shifts are mixed through the week, only available days, max weekly hours, 10 hours rest between shifts, at least 2 days off a week, one shift per day.</p>
       </section>
       {gaps.length > 0 && <section className="card noprint">
         <h3>Short of staff</h3>

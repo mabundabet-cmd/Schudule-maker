@@ -6,7 +6,6 @@ export type Gap = {day: number; shift_id: string; missing: number};
 export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const MAX_DAYS_PER_WEEK = 5;      // every person gets at least 2 days off
-const MAX_CONSECUTIVE_DAYS = 5;
 const MIN_REST_MINUTES = 10 * 60; // at least 10 hours between shifts
 
 function mins(t: string) {
@@ -25,62 +24,95 @@ export function shiftHours(s: GenShift) {
   return (span >= 360 ? span - 30 : span) / 60;
 }
 
-// Rule-based weekly roster. Fills each shift for each day from the available
-// people who have the fewest hours so far, preferring to keep someone on the
-// same shift as the day before.
-export function generateSchedule(employees: GenEmployee[], shifts: GenShift[]) {
+// Weekend days are filled first, then Friday, then Monday to Thursday, so the
+// weekend is always staffed. Each day is filled from the people with the fewest
+// days so far, preferring people who have not yet worked a weekend day and
+// people who have worked the fewest of that particular shift (mixed shifts).
+const DAY_ORDER = [5, 6, 4, 0, 1, 2, 3];
+
+export function generateSchedule(employees: GenEmployee[], shifts: GenShift[], weekStart?: string) {
   const ordered = [...shifts].sort((a, b) => mins(a.start_time) - mins(b.start_time));
   const entries: Entry[] = [];
   const gaps: Gap[] = [];
   const hours = new Map<string, number>();
   const days = new Map<string, number>();
-  const streak = new Map<string, number>();
-  // last shift worked, by employee and day
+  const weekendDays = new Map<string, number>();
+  const shiftCount = new Map<string, Map<string, number>>();
   const worked = new Map<string, Map<number, GenShift>>();
-  employees.forEach(e => { hours.set(e.id, 0); days.set(e.id, 0); streak.set(e.id, 0); worked.set(e.id, new Map()); });
 
-  for (let d = 0; d < 7; d++) {
+  // Rotate the order each week so different people get the first pick.
+  const seed = weekStart ? Math.floor(Date.parse(weekStart) / (7 * 86400000)) : 0;
+  const staff = employees.length ? [...employees.slice(seed % employees.length), ...employees.slice(0, seed % employees.length)] : [];
+  staff.forEach(e => { hours.set(e.id, 0); days.set(e.id, 0); weekendDays.set(e.id, 0); shiftCount.set(e.id, new Map()); worked.set(e.id, new Map()); });
+
+  const perDay = ordered.reduce((a, s) => a + s.required_staff, 0);
+  const avgHours = ordered.length ? ordered.reduce((a, s) => a + shiftHours(s), 0) / ordered.length : 8;
+  const capacity = staff.reduce((a, e) => {
+    const availDays = DAY_NAMES.filter(d => e.availability.includes(d)).length;
+    return a + Math.max(0, Math.min(MAX_DAYS_PER_WEEK, availDays, Math.floor(e.max_weekly_hours / (avgHours || 8))));
+  }, 0);
+  // If there is not enough staff for every day, share the shortage evenly
+  // (weekend gets any extra person) instead of emptying the weekend.
+  const dayCap: number[] = Array(7).fill(perDay);
+  if (perDay * 7 > capacity) {
+    const base = Math.floor(capacity / 7), extra = capacity % 7;
+    DAY_ORDER.forEach((d, i) => { dayCap[d] = base + (i < extra ? 1 : 0); });
+  }
+
+  const restOk = (e: GenEmployee, d: number, sh: GenShift) => {
+    const w = worked.get(e.id)!;
+    const start = d * 1440 + mins(sh.start_time);
+    const end = start + shiftSpanMinutes(sh);
+    const prev = w.get(d - 1);
+    if (prev && start - ((d - 1) * 1440 + mins(prev.start_time) + shiftSpanMinutes(prev)) < MIN_REST_MINUTES) return false;
+    const next = w.get(d + 1);
+    if (next && (d + 1) * 1440 + mins(next.start_time) - end < MIN_REST_MINUTES) return false;
+    return true;
+  };
+
+  for (const d of DAY_ORDER) {
     const today = new Set<string>();
-    for (const sh of ordered) {
-      const need = sh.required_staff;
+    const remaining = new Map(ordered.map(s => [s.id, s.required_staff]));
+    const stuck = new Set<string>();
+    let assigned = 0;
+    const weekend = d >= 5;
+    while (assigned < dayCap[d]) {
+      // the open shift with the most people still needed
+      const open = ordered.filter(s => !stuck.has(s.id) && (remaining.get(s.id) || 0) > 0)
+        .sort((a, b) => (remaining.get(b.id)! - remaining.get(a.id)!) || (mins(a.start_time) - mins(b.start_time)));
+      if (!open.length) break;
+      const sh = open[0];
       const h = shiftHours(sh);
-      const start = d * 1440 + mins(sh.start_time);
-      const candidates = employees.filter(e => {
-        if (today.has(e.id)) return false;
-        if (!e.availability.includes(DAY_NAMES[d])) return false;
-        if ((days.get(e.id) || 0) >= MAX_DAYS_PER_WEEK) return false;
-        if ((hours.get(e.id) || 0) + h > e.max_weekly_hours) return false;
-        const prev = worked.get(e.id)!.get(d - 1);
-        if (prev) {
-          if ((streak.get(e.id) || 0) >= MAX_CONSECUTIVE_DAYS) return false;
-          const prevEnd = (d - 1) * 1440 + mins(prev.start_time) + shiftSpanMinutes(prev);
-          if (start - prevEnd < MIN_REST_MINUTES) return false;
-        }
-        return true;
-      });
-      candidates.sort((a, b) => {
-        const score = (e: GenEmployee) => {
-          const prev = worked.get(e.id)!.get(d - 1);
-          const keep = prev && prev.id === sh.id ? -5 : 0;
-          return (days.get(e.id) || 0) * 10 + (hours.get(e.id) || 0) * 0.1 + keep;
-        };
-        return score(a) - score(b);
-      });
-      const chosen = candidates.slice(0, need);
-      for (const e of chosen) {
-        today.add(e.id);
-        entries.push({employee_id: e.id, day: d, shift_id: sh.id});
-        hours.set(e.id, (hours.get(e.id) || 0) + h);
-        days.set(e.id, (days.get(e.id) || 0) + 1);
-        worked.get(e.id)!.set(d, sh);
-      }
-      if (chosen.length < need) gaps.push({day: d, shift_id: sh.id, missing: need - chosen.length});
+      const candidates = staff.filter(e =>
+        !today.has(e.id) &&
+        e.availability.includes(DAY_NAMES[d]) &&
+        (days.get(e.id) || 0) < MAX_DAYS_PER_WEEK &&
+        (hours.get(e.id) || 0) + h <= e.max_weekly_hours &&
+        restOk(e, d, sh));
+      if (!candidates.length) { stuck.add(sh.id); continue; }
+      const score = (e: GenEmployee) =>
+        (days.get(e.id) || 0) * 10 +
+        (hours.get(e.id) || 0) * 0.1 +
+        (shiftCount.get(e.id)!.get(sh.id) || 0) * 4 +
+        (weekend && (weekendDays.get(e.id) || 0) > 0 ? 30 : 0);
+      candidates.sort((a, b) => score(a) - score(b));
+      const e = candidates[0];
+      today.add(e.id);
+      entries.push({employee_id: e.id, day: d, shift_id: sh.id});
+      hours.set(e.id, (hours.get(e.id) || 0) + h);
+      days.set(e.id, (days.get(e.id) || 0) + 1);
+      if (weekend) weekendDays.set(e.id, (weekendDays.get(e.id) || 0) + 1);
+      const sc = shiftCount.get(e.id)!; sc.set(sh.id, (sc.get(sh.id) || 0) + 1);
+      worked.get(e.id)!.set(d, sh);
+      remaining.set(sh.id, remaining.get(sh.id)! - 1);
+      assigned++;
     }
-    // update consecutive-day streaks at end of day
-    for (const e of employees) {
-      streak.set(e.id, today.has(e.id) ? (streak.get(e.id) || 0) + 1 : 0);
+    for (const sh of ordered) {
+      const left = remaining.get(sh.id) || 0;
+      if (left > 0) gaps.push({day: d, shift_id: sh.id, missing: left});
     }
   }
+  gaps.sort((a, b) => a.day - b.day);
   return {entries, gaps, hours};
 }
 
