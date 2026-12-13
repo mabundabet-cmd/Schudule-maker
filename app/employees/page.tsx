@@ -16,6 +16,7 @@ export default function Employees() {
   const [hours, setHours] = useState(40);
   const [avail, setAvail] = useState<string[]>(days);
   const [msg, setMsg] = useState("");
+  const [bulk, setBulk] = useState("");
 
   async function load(storeId: string) {
     const {data, error} = await db.from("employees").select("*").eq("store_id", storeId).order("full_name");
@@ -47,6 +48,24 @@ export default function Employees() {
     if (error) setMsg(error.message); else { setName(""); setMsg("Employee saved."); load(store.id); }
   }
 
+  async function addBulk() {
+    if (!store) return;
+    const {data: {user}} = await db.auth.getUser();
+    if (!user) { setMsg("Please sign in again."); return; }
+    const out: any[] = [];
+    const bad: string[] = [];
+    for (const line of bulk.split("\n").map(l => l.trim()).filter(Boolean)) {
+      const [n, p] = line.split(",").map(x => x.trim());
+      const pos = roles.find(r => r.toLowerCase() === (p || "").toLowerCase()) || (p ? "" : roles[0]);
+      if (!n || !pos) { bad.push(line); continue; }
+      out.push({user_id: user.id, store_id: store.id, full_name: n, position: pos, max_weekly_hours: 40, availability: days, is_active: true});
+    }
+    if (bad.length) { setMsg("Check these lines (name, then a position from your list): " + bad.slice(0, 3).join(" | ")); return; }
+    if (!out.length) return;
+    const {error} = await db.from("employees").insert(out);
+    if (error) setMsg(error.message); else { setBulk(""); setMsg(out.length + " employees added."); load(store.id); }
+  }
+
   async function del(id: string) {
     if (!store) return;
     if (confirm("Delete this employee?")) {
@@ -72,6 +91,12 @@ export default function Employees() {
           <button disabled={!avail.length || !role}>Save employee</button>
         </form>
         <p className="muted">{msg}</p>
+      </section>
+      <section className="card">
+        <h2>Add many at once</h2>
+        <p className="muted">One person per line: name, position. Positions: {roles.join(", ")}. Everyone starts at 40 hours a week, available every day.</p>
+        <textarea rows={6} value={bulk} onChange={e => setBulk(e.target.value)} placeholder={"Thandi Nkosi, " + (roles[0] || "Crew")} style={{width: "100%", padding: 10, borderRadius: 8, border: "1px solid #cbd0d6", font: "inherit"}} />
+        <button type="button" onClick={addBulk} disabled={!bulk.trim()}>Add all</button>
       </section>
       <section className="card">
         <h2>Employees ({rows.length})</h2>

@@ -38,8 +38,9 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
         <Link className="btn" href={`/employees?s=${store.id}`}>Manage employees</Link>
       </section>
       <section className="card">
-        <h3>Coming next</h3>
-        <p className="muted">Staffing rules, validated weekly generation, manager approval and PDF export.</p>
+        <h2>Weekly schedule</h2>
+        <p className="muted">Set how many people each shift needs and create the week's roster automatically.</p>
+        <Link className="btn" href={`/schedule?s=${store.id}`}>Create schedule</Link>
       </section>
     </main>
   </>;
