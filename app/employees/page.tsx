@@ -24,7 +24,7 @@ export default function Employees() {
 
   useEffect(() => {
     (async () => {
-      const s = await getActiveStore(db);
+      const s = await getActiveStore(db, new URLSearchParams(location.search).get("s"));
       if (!s) { location.href = "/onboarding"; return; }
       setStore(s);
       const {data} = await db.from("positions").select("name").eq("store_id", s.id).order("sort_order");
@@ -56,7 +56,7 @@ export default function Employees() {
   }
 
   return <>
-    <header className="header"><div className="headerinner"><h1>Employees</h1><a href="/dashboard" style={{color: "white"}}>Dashboard</a></div></header>
+    <header className="header"><div className="headerinner"><h1>Employees{store ? ` - ${store.name}` : ""}</h1><a href={store ? `/dashboard?s=${store.id}` : "/dashboard"} style={{color: "white"}}>Dashboard</a></div></header>
     <main className="shell">
       <section className="card">
         <h2>Add employee</h2>

@@ -18,8 +18,24 @@ export default function Onboarding() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [adding, setAdding] = useState(false);
+
   useEffect(() => {
-    getActiveStore(db).then(s => { if (s) location.href = "/dashboard"; });
+    (async () => {
+      const isNew = new URLSearchParams(location.search).get("new") === "1";
+      const current = await getActiveStore(db);
+      if (!current) return;
+      if (!isNew) { location.href = "/dashboard"; return; }
+      // Adding another store: copy company, positions and shifts from the current store.
+      setAdding(true);
+      setCompany(current.company_name);
+      const [p, t] = await Promise.all([
+        db.from("positions").select("name").eq("store_id", current.id).order("sort_order"),
+        db.from("shift_templates").select("name,start_time,end_time").eq("store_id", current.id).order("start_time"),
+      ]);
+      if (p.data && p.data.length) setPositions(p.data.map((x: any) => x.name).join("\n"));
+      if (t.data && t.data.length) setShifts(t.data.map((x: any) => ({name: x.name, start: String(x.start_time).slice(0, 5), end: String(x.end_time).slice(0, 5)})));
+    })();
   }, []);
 
   function setShift(i: number, patch: Partial<Shift>) {
@@ -34,7 +50,7 @@ export default function Onboarding() {
     const cleanShifts = shifts.filter(s => s.name.trim() && s.start && s.end);
     if (!cleanShifts.length) { setMsg("Add at least one shift."); return; }
     setBusy(true);
-    const {error} = await db.rpc("create_workspace", {
+    const {data: newId, error} = await db.rpc("create_workspace", {
       p_company: company,
       p_store: store,
       p_positions: list,
@@ -42,17 +58,17 @@ export default function Onboarding() {
     });
     setBusy(false);
     if (error) { setMsg(error.message); return; }
-    location.href = "/dashboard";
+    location.href = newId ? `/dashboard?s=${newId}` : "/dashboard";
   }
 
   return <>
-    <header className="header"><div className="headerinner"><h1>Set up your workspace</h1></div></header>
+    <header className="header"><div className="headerinner"><h1>{adding ? "Add another store" : "Set up your workspace"}</h1></div></header>
     <main className="shell">
       <form onSubmit={create}>
         <section className="card">
-          <h2>Your company</h2>
+          <h2>{adding ? "New store" : "Your company"}</h2>
           <label>Company name</label>
-          <input required minLength={2} value={company} onChange={e => setCompany(e.target.value)} placeholder="e.g. Sunrise Foods" />
+          <input required minLength={2} value={company} readOnly={adding} onChange={e => setCompany(e.target.value)} placeholder="e.g. Sunrise Foods" />
           <label>Store or branch name</label>
           <input required minLength={2} value={store} onChange={e => setStore(e.target.value)} placeholder="e.g. Main Street" />
         </section>
@@ -74,7 +90,7 @@ export default function Onboarding() {
           </div>)}
           <button type="button" className="secondary" onClick={() => setShifts(v => [...v, {name: "", start: "09:00", end: "17:00"}])}>Add shift</button>
         </section>
-        <button disabled={busy}>{busy ? "Creating..." : "Create workspace"}</button>
+        <button disabled={busy}>{busy ? "Creating..." : adding ? "Create store" : "Create workspace"}</button>
         <p className="error">{msg}</p>
       </form>
     </main>
