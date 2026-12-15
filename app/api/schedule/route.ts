@@ -16,7 +16,8 @@ export async function POST(request:Request){
  const [e,t,r,o]=await Promise.all([
   db.from("employees").select("id,full_name,position,max_weekly_hours,availability").eq("store_id",storeId).eq("is_active",true),
   db.from("shift_templates").select("id,name,start_time,end_time,required_staff").eq("store_id",storeId),
-  db.from("shift_requirements").select("shift_id,days,position,count").eq("store_id",storeId)
+  db.from("shift_requirements").select("shift_id,days,position,count").eq("store_id",storeId),
+  db.from("time_off_requests").select("employee_id,requested_date").eq("store_id",storeId).eq("status","approved").gte("requested_date",week).lt("requested_date",addDays(week,7))
  ]);
  if(e.error||t.error||r.error||o.error)return NextResponse.json({error:e.error?.message||t.error?.message||r.error?.message||o.error?.message},{status:500});
  if(!e.data?.length||!t.data?.length)return NextResponse.json({error:"Add active employees and shift templates before generating a schedule."},{status:400});
