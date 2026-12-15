@@ -47,8 +47,10 @@ export default function Onboarding() {
     setMsg("");
     const list = positions.split("\n").map(x => x.trim()).filter(Boolean);
     if (!list.length) { setMsg("Add at least one position."); return; }
+    if (new Set(list.map(x => x.toLowerCase())).size !== list.length) { setMsg("Position names must be unique."); return; }
     const cleanShifts = shifts.filter(s => s.name.trim() && s.start && s.end);
     if (!cleanShifts.length) { setMsg("Add at least one shift."); return; }
+    if (cleanShifts.some(s => s.start === s.end)) { setMsg("A shift cannot start and end at the same time. For overnight shifts, choose an earlier end time."); return; }
     setBusy(true);
     const {data: newId, error} = await db.rpc("create_workspace", {
       p_company: company,
