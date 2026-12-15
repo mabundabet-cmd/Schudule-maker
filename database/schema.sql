@@ -79,6 +79,7 @@ create table public.shift_requirements (
 
 create index store_members_user_id_idx on public.store_members(user_id);
 create index employees_store_id_idx on public.employees(store_id);
+create index employees_store_position_idx on public.employees(store_id,position);
 create index positions_store_id_idx on public.positions(store_id);
 create unique index positions_store_name_ci_unique on public.positions(store_id,lower(name));
 create index shift_templates_store_id_idx on public.shift_templates(store_id);
@@ -86,6 +87,7 @@ create index schedules_store_id_idx on public.schedules(store_id);
 create index schedule_entries_schedule_id_idx on public.schedule_entries(schedule_id);
 create index schedule_entries_store_id_idx on public.schedule_entries(store_id);
 create index shift_requirements_store_id_idx on public.shift_requirements(store_id);
+create index shift_requirements_store_position_idx on public.shift_requirements(store_id,position) where position is not null;
 create index schedules_approved_by_idx on public.schedules(approved_by) where approved_by is not null;
 
 create or replace function private.is_store_member(sid uuid)
