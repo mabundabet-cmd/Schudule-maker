@@ -3,7 +3,7 @@ import {useEffect, useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {getActiveStore, type ActiveStore} from "@/lib/store";
 
-type Emp = {id: string; full_name: string; position: string; max_weekly_hours: number; availability: string[]; is_active: boolean};
+type Emp = {id: string; full_name: string; position: string; max_weekly_hours: number; availability: string[]; is_active: boolean; whatsapp_phone?: string|null};
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function Employees() {
@@ -11,7 +11,7 @@ export default function Employees() {
   const [store, setStore] = useState<ActiveStore | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [rows, setRows] = useState<Emp[]>([]);
-  const [name, setName] = useState("");
+  const [name, setName] = useState("");\n  const [whatsappPhone, setWhatsappPhone] = useState("");
   const [role, setRole] = useState("");
   const [hours, setHours] = useState(40);
   const [avail, setAvail] = useState<string[]>(days);
@@ -63,9 +63,9 @@ export default function Employees() {
     if (!user) { setMsg("Please sign in again."); return; }
     const {error} = await db.from("employees").insert({
       user_id: user.id, store_id: store.id, full_name: name.trim(), position: role,
-      max_weekly_hours: hours, availability: avail, is_active: true,
+      max_weekly_hours: hours, availability: avail, whatsapp_phone: whatsappPhone.trim() || null, is_active: true,
     });
-    if (error) setMsg(error.message); else { setName(""); setMsg("Employee saved."); load(store.id); }
+    if (error) setMsg(error.message); else { setName(""); setWhatsappPhone(""); setMsg("Employee saved."); load(store.id); }
   }
 
   async function addBulk() {
@@ -135,8 +135,8 @@ export default function Employees() {
       </section>
       <section className="card">
         <h2>Employees ({rows.length})</h2>
-        <div style={{overflowX: "auto"}}><table><thead><tr><th>Name</th><th>Position</th><th>Max hours</th><th>Availability</th><th></th></tr></thead>
-          <tbody>{rows.map(e => <tr key={e.id} style={!e.is_active?{opacity:.55}:undefined}><td>{e.full_name}<br/><span className="muted">{e.is_active?"Active":"Inactive"}</span></td><td><select aria-label={"Position for "+e.full_name} value={e.position} onChange={ev => changePosition(e.id, ev.target.value)}>{roles.map(r => <option key={r} value={r}>{r}</option>)}</select></td><td><input aria-label={"Maximum weekly hours for "+e.full_name} type="number" min="1" max="70" defaultValue={e.max_weekly_hours} onBlur={ev => Number(ev.target.value)!==e.max_weekly_hours && changeHours(e.id, Number(ev.target.value))} style={{width:78,margin:0}} /></td><td><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{days.map(d=><label key={d} style={{fontSize:11,fontWeight:400}}><input type="checkbox" style={{width:"auto",minHeight:0,margin:"0 2px 0 0"}} checked={(e.availability||[]).includes(d)} onChange={()=>toggleAvailability(e.id,d,e.availability||[])} />{d}</label>)}</div></td><td><button className="secondary" onClick={() => toggleActive(e.id,e.is_active)}>{e.is_active?"Deactivate":"Reactivate"}</button></td></tr>)}</tbody></table></div>
+        <div style={{overflowX: "auto"}}><table><thead><tr><th>Name</th><th>WhatsApp</th><th>Position</th><th>Max hours</th><th>Availability</th><th></th></tr></thead>
+          <tbody>{rows.map(e => <tr key={e.id} style={!e.is_active?{opacity:.55}:undefined}><td>{e.full_name}<br/><span className="muted">{e.is_active?"Active":"Inactive"}</span></td><td><input aria-label={"WhatsApp number for "+e.full_name} type="tel" defaultValue={e.whatsapp_phone||""} placeholder="+27..." onBlur={async ev=>{const value=ev.target.value.trim()||null;if(value!== (e.whatsapp_phone||null)){const {error}=await db.from("employees").update({whatsapp_phone:value}).eq("id",e.id);if(error)setMsg(error.message);else{setRows(v=>v.map(x=>x.id===e.id?{...x,whatsapp_phone:value}:x));setMsg("WhatsApp number saved.")}}}} style={{width:150,margin:0}} /></td><td><select aria-label={"Position for "+e.full_name} value={e.position} onChange={ev => changePosition(e.id, ev.target.value)}>{roles.map(r => <option key={r} value={r}>{r}</option>)}</select></td><td><input aria-label={"Maximum weekly hours for "+e.full_name} type="number" min="1" max="70" defaultValue={e.max_weekly_hours} onBlur={ev => Number(ev.target.value)!==e.max_weekly_hours && changeHours(e.id, Number(ev.target.value))} style={{width:78,margin:0}} /></td><td><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{days.map(d=><label key={d} style={{fontSize:11,fontWeight:400}}><input type="checkbox" style={{width:"auto",minHeight:0,margin:"0 2px 0 0"}} checked={(e.availability||[]).includes(d)} onChange={()=>toggleAvailability(e.id,d,e.availability||[])} />{d}</label>)}</div></td><td><button className="secondary" onClick={() => toggleActive(e.id,e.is_active)}>{e.is_active?"Deactivate":"Reactivate"}</button></td></tr>)}</tbody></table></div>
       </section>
     </main>
   </>;
