@@ -11,7 +11,8 @@ A mobile-friendly weekly staff scheduling app built with Next.js and Supabase.
 - Weekly roster generation with consecutive days off, availability checks, one shift per day, weekly hour limits, at least 10 hours between shifts and forward-only shift rotation.
 - Staffing gaps are displayed rather than silently filled.
 - Draft schedules are saved atomically. A failed save does not delete the previous draft.
-- Manager approval status and print / Save as PDF.\n- Manual draft editing with save-before-approval.\n- Optional Grok assistant for scheduling questions; it receives aggregated staffing context only and cannot alter or approve a roster.
+- Manager approval status and print / Save as PDF.
+- Manual draft editing with save-before-approval.\n- Optional Grok assistant for scheduling questions; it receives aggregated staffing context only and cannot alter or approve a roster.
 
 ## Scheduling notes
 The roster generator is deterministic; AI is not allowed to override availability, role requirements or hour limits. Grok is an optional advisory assistant only. Its API key is stored server-side and calls may incur xAI API charges. Role minimums are configured in the Schedule page and apply to all seven days. The current generator is a practical heuristic, not a mathematical optimizer. Managers must review every draft before approval.
@@ -20,7 +21,7 @@ Shift paid hours subtract a 30-minute break for shifts lasting at least six hour
 
 ## Setup
 1. Create a Supabase project.
-2. For a fresh project, run `database/schema.sql` once, then apply these migrations in this order: `20261215_schedule_drafts_and_approval.sql`, `20261215_enforce_schedule_approval_rules.sql`, `20261215_correct_schedule_approval_validation.sql` (if present), `20261215_cleanup_duplicate_indexes.sql`, `20261215_enforce_store_roles_and_shift_integrity.sql`, and `20261215_index_store_position_foreign_keys.sql`. Existing production projects should not rerun the baseline; the connected project already has its migrations applied.
+2. For a fresh project, run `database/schema.sql` once, then apply these migrations in this order: `20261215_schedule_drafts_and_approval.sql`, `20261215_enforce_schedule_approval_rules.sql`, `20261215_correct_schedule_approval_validation.sql`, `20261215_cleanup_duplicate_indexes.sql`, `20261215_enforce_store_roles_and_shift_integrity.sql`, and `20261215_index_store_position_foreign_keys.sql`. Existing production projects should not rerun the baseline; the connected project already has its migrations applied.
 3. Enable Email authentication and create a manager account.
 4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Add `XAI_API_KEY` only if you want the optional Grok assistant; the default model is `grok-4.7`.
 5. Install Node.js 20.9+ and run `npm install`, then `npm run dev`.
