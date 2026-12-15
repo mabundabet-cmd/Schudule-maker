@@ -13,7 +13,7 @@ export default function Signup() {
   async function go(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
-    if (password.length < 8) { setMsg("Password must be at least 8 characters."); return; }
+    if (password.length < 12 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) { setMsg("Use at least 12 characters with uppercase, lowercase, a number and a symbol."); return; }
     setBusy(true);
     try {
       const {data, error} = await createClient().auth.signUp({
@@ -40,8 +40,8 @@ export default function Signup() {
         </> : <form onSubmit={go}>
           <label>Email</label>
           <input type="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          <label>Password (8+ characters)</label>
-          <input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} />
+          <label>Password (12+ characters, mixed characters)</label>
+          <input type="password" required minLength={12} value={password} onChange={e => setPassword(e.target.value)} />
           <button disabled={busy}>{busy ? "Creating..." : "Create account"}</button>
         </form>}
         <p className="error">{msg}</p>
