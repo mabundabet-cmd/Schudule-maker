@@ -55,7 +55,8 @@ export function generateSchedule(employees:GenEmployee[],shifts:GenShift[],weekS
       for(const slot of slots){
         const k=idxOf.get(sh.id)!;const h=shiftHours(sh);
         const candidates=staff.filter(e=>
-          !today.has(e.id)&&!isOff(e,d)&&e.availability.includes(DAY_NAMES[d])&&\n          !(weekStart&&e.requested_off_dates?.includes(addDays(weekStart,d)))&&
+          !today.has(e.id)&&!isOff(e,d)&&e.availability.includes(DAY_NAMES[d])&&
+          !(weekStart&&e.requested_off_dates?.includes(addDays(weekStart,d)))&&
           (!slot.position||e.position===slot.position)&&
           (hours.get(e.id)||0)+h<=e.max_weekly_hours&&restOk(e,d,sh)&&forwardOk(e,d,k)
         );
