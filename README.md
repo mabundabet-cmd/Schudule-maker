@@ -20,7 +20,7 @@ Shift paid hours subtract a 30-minute break for shifts lasting at least six hour
 
 ## Setup
 1. Create a Supabase project.
-2. Configure the database using the migrations in Supabase and the current schema.
+2. For the connected project, the required database migrations are already applied. For a fresh project, use the complete baseline SQL and then apply every file in `database/migrations/`.
 3. Enable Email authentication and create a manager account.
 4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`.
 5. Install Node.js 20.9+ and run `npm install`, then `npm run dev`.
