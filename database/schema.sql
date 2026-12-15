@@ -88,7 +88,6 @@ create index schedule_entries_schedule_id_idx on public.schedule_entries(schedul
 create index schedule_entries_store_id_idx on public.schedule_entries(store_id);
 create index shift_requirements_store_id_idx on public.shift_requirements(store_id);
 create index shift_requirements_store_position_idx on public.shift_requirements(store_id,position) where position is not null;
-create index schedules_approved_by_idx on public.schedules(approved_by) where approved_by is not null;
 
 create or replace function private.is_store_member(sid uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
