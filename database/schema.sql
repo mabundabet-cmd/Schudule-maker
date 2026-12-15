@@ -26,14 +26,15 @@ create table public.positions (
  id uuid primary key default gen_random_uuid(),
  store_id uuid not null references public.stores(id) on delete cascade,
  name text not null check (char_length(name) between 1 and 60),
- sort_order integer not null default 0
+ sort_order integer not null default 0,
+ constraint positions_store_id_name_key unique(store_id,name)
 );
 create table public.shift_templates (
  id uuid primary key default gen_random_uuid(),
  store_id uuid not null references public.stores(id) on delete cascade,
  name text not null check (char_length(name) between 1 and 60),
  start_time time not null,
- end_time time not null,
+ end_time time not null check(start_time<>end_time),
  required_staff integer not null default 2 check (required_staff between 0 and 200)
 );
 create table public.employees (
@@ -45,7 +46,9 @@ create table public.employees (
  max_weekly_hours integer not null default 40 check (max_weekly_hours between 1 and 70),
  availability text[] not null default array['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
  is_active boolean not null default true,
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(),
+ constraint employees_availability_not_empty check(cardinality(availability)>0),
+ constraint employees_store_position_fkey foreign key(store_id,position) references public.positions(store_id,name) on update cascade on delete restrict
 );
 create table public.schedules (
  id uuid primary key default gen_random_uuid(),
@@ -70,12 +73,14 @@ create table public.shift_requirements (
  days text[] not null default array['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
  position text,
  count integer not null default 1 check (count between 0 and 200),
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(),
+ constraint shift_requirements_store_position_fkey foreign key(store_id,position) references public.positions(store_id,name) on update cascade on delete restrict
 );
 
 create index store_members_user_id_idx on public.store_members(user_id);
 create index employees_store_id_idx on public.employees(store_id);
 create index positions_store_id_idx on public.positions(store_id);
+create unique index positions_store_name_ci_unique on public.positions(store_id,lower(name));
 create index shift_templates_store_id_idx on public.shift_templates(store_id);
 create index schedules_store_id_idx on public.schedules(store_id);
 create index schedule_entries_schedule_id_idx on public.schedule_entries(schedule_id);
