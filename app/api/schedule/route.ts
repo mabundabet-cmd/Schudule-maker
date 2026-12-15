@@ -13,14 +13,14 @@ export async function POST(request:Request){
   return NextResponse.json({error:"A store ID and Monday week-start date are required."},{status:400});
  const {data:membership,error:memberError}=await db.from("store_members").select("store_id").eq("store_id",storeId).eq("user_id",user.id).maybeSingle();
  if(memberError||!membership)return NextResponse.json({error:"You do not have access to this store."},{status:403});
- const [e,t,r]=await Promise.all([
+ const [e,t,r,o]=await Promise.all([
   db.from("employees").select("id,full_name,position,max_weekly_hours,availability").eq("store_id",storeId).eq("is_active",true),
   db.from("shift_templates").select("id,name,start_time,end_time,required_staff").eq("store_id",storeId),
   db.from("shift_requirements").select("shift_id,days,position,count").eq("store_id",storeId)
  ]);
- if(e.error||t.error||r.error)return NextResponse.json({error:e.error?.message||t.error?.message||r.error?.message},{status:500});
+ if(e.error||t.error||r.error||o.error)return NextResponse.json({error:e.error?.message||t.error?.message||r.error?.message||o.error?.message},{status:500});
  if(!e.data?.length||!t.data?.length)return NextResponse.json({error:"Add active employees and shift templates before generating a schedule."},{status:400});
- const employees=e.data as GenEmployee[];
+ const employees=(e.data as GenEmployee[]).map(employee=>({...employee,requested_off_dates:(o.data||[]).filter(x=>x.employee_id===employee.id).map(x=>x.requested_date)}));
  const shifts=(t.data as GenShift[]).map(s=>({...s,start_time:String(s.start_time).slice(0,5),end_time:String(s.end_time).slice(0,5)}));
  const requirements=(r.data||[]) as GenRequirement[];
  const result=generateSchedule(employees,shifts,week,requirements);
