@@ -1,5 +1,5 @@
 import {NextResponse} from "next/server";
-import {createClient} from "@/lib/supabase/server";
+import {createClient} from "@/lib/supabase/server";\nimport {createClient as createAdminClient} from "@supabase/supabase-js";
 import {encryptWhatsAppToken} from "@/lib/whatsapp";
 export const runtime="nodejs";
 export async function POST(request:Request){
@@ -11,7 +11,7 @@ export async function POST(request:Request){
  const response=await fetch("https://graph.facebook.com/v27.0/"+encodeURIComponent(phoneNumberId)+"?fields=id,display_phone_number,verified_name",{headers:{Authorization:"Bearer "+accessToken}});
  const check=await response.json();if(!response.ok||!check?.id)return NextResponse.json({error:"Meta could not verify this phone number ID and access token. Check credentials and WhatsApp permissions."},{status:400});
  let encrypted:string;try{encrypted=encryptWhatsAppToken(accessToken)}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Encryption is not configured"},{status:500})}
- const {error}=await db.from("whatsapp_channels").upsert({store_id:storeId,phone_number_id:phoneNumberId,business_account_id:businessAccountId||null,display_phone_number:displayPhoneNumber||check.display_phone_number||null,encrypted_access_token:encrypted,is_active:true,updated_at:new Date().toISOString()},{onConflict:"store_id"});
+ const admin=createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});\n const {error}=await admin.from("whatsapp_channels").upsert({store_id:storeId,phone_number_id:phoneNumberId,business_account_id:businessAccountId||null,display_phone_number:displayPhoneNumber||check.display_phone_number||null,encrypted_access_token:encrypted,is_active:true,updated_at:new Date().toISOString()},{onConflict:"store_id"});
  if(error)return NextResponse.json({error:error.message},{status:400});
  return NextResponse.json({connected:true,displayPhoneNumber:displayPhoneNumber||check.display_phone_number||null});
 }
