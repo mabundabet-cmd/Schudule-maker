@@ -3,7 +3,7 @@ import {useEffect, useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {getActiveStore, type ActiveStore} from "@/lib/store";
 
-type Emp = {id: string; full_name: string; position: string; max_weekly_hours: number; availability: string[]};
+type Emp = {id: string; full_name: string; position: string; max_weekly_hours: number; availability: string[]; is_active: boolean};
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function Employees() {
@@ -85,13 +85,19 @@ export default function Employees() {
     if (error) setMsg(error.message); else { setBulk(""); setMsg(out.length + " employees added."); load(store.id); }
   }
 
-  async function del(id: string) {
-    if (!store) return;
-    if (confirm("Delete this employee?")) {
-      const {error} = await db.from("employees").delete().eq("id", id);
-      if (error) setMsg(error.message); else load(store.id);
-    }
+  async function toggleAvailability(id: string, day: string, current: string[]) {
+    const availability = current.includes(day) ? current.filter(x => x !== day) : [...current, day];
+    if (!availability.length) { setMsg("An employee must have at least one available day."); return; }
+    const {error} = await db.from("employees").update({availability}).eq("id", id);
+    if (error) setMsg(error.message); else { setRows(v => v.map(x => x.id === id ? {...x, availability} : x)); setMsg("Availability updated."); }
   }
+
+  async function toggleActive(id: string, active: boolean) {
+    if (!store) return;
+    const {error} = await db.from("employees").update({is_active: !active}).eq("id", id);
+    if (error) setMsg(error.message); else { setRows(v => v.map(x => x.id === id ? {...x, is_active: !active} : x)); setMsg(active ? "Employee deactivated. Previous schedules are preserved." : "Employee reactivated."); }
+  }
+
 
   return <>
     <header className="header"><div className="headerinner"><h1>Employees{store ? ` - ${store.name}` : ""}</h1><a href={store ? `/dashboard?s=${store.id}` : "/dashboard"} style={{color: "white"}}>Dashboard</a></div></header>
@@ -129,7 +135,7 @@ export default function Employees() {
       <section className="card">
         <h2>Employees ({rows.length})</h2>
         <div style={{overflowX: "auto"}}><table><thead><tr><th>Name</th><th>Position</th><th>Max hours</th><th>Availability</th><th></th></tr></thead>
-          <tbody>{rows.map(e => <tr key={e.id}><td>{e.full_name}</td><td><select aria-label={"Position for "+e.full_name} value={e.position} onChange={ev => changePosition(e.id, ev.target.value)}>{roles.map(r => <option key={r} value={r}>{r}</option>)}</select></td><td><input aria-label={"Maximum weekly hours for "+e.full_name} type="number" min="1" max="70" defaultValue={e.max_weekly_hours} onBlur={ev => Number(ev.target.value)!==e.max_weekly_hours && changeHours(e.id, Number(ev.target.value))} style={{width:78,margin:0}} /></td><td>{(e.availability || []).join(", ")}</td><td><button className="secondary" onClick={() => del(e.id)}>Delete</button></td></tr>)}</tbody></table></div>
+          <tbody>{rows.map(e => <tr key={e.id} style={!e.is_active?{opacity:.55}:undefined}><td>{e.full_name}<br/><span className="muted">{e.is_active?"Active":"Inactive"}</span></td><td><select aria-label={"Position for "+e.full_name} value={e.position} onChange={ev => changePosition(e.id, ev.target.value)}>{roles.map(r => <option key={r} value={r}>{r}</option>)}</select></td><td><input aria-label={"Maximum weekly hours for "+e.full_name} type="number" min="1" max="70" defaultValue={e.max_weekly_hours} onBlur={ev => Number(ev.target.value)!==e.max_weekly_hours && changeHours(e.id, Number(ev.target.value))} style={{width:78,margin:0}} /></td><td><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{days.map(d=><label key={d} style={{fontSize:11,fontWeight:400}}><input type="checkbox" style={{width:"auto",minHeight:0,margin:"0 2px 0 0"}} checked={(e.availability||[]).includes(d)} onChange={()=>toggleAvailability(e.id,d,e.availability||[])} />{d}</label>)}</div></td><td><button className="secondary" onClick={() => toggleActive(e.id,e.is_active)}>{e.is_active?"Deactivate":"Reactivate"}</button></td></tr>)}</tbody></table></div>
       </section>
     </main>
   </>;
