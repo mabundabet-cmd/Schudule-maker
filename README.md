@@ -1,28 +1,35 @@
-# Schedule Maker — starter foundation
+# Schedule Maker
 
-## Included now
-- Next.js website foundation
-- Supabase email/password manager login
-- Authenticated dashboard
-- Employee create/list/delete
-- Employee position, weekly planned-hours limit and available days
-- Supabase row-level security: each account can access only its own employee rows
-- Reserved API route for the future Grok scheduling engine
+A mobile-friendly weekly staff scheduling app built with Next.js and Supabase.
 
-## Not built yet
-Automatic weekly roster generation, shift coverage validation, editing shifts, manager approval, PDF export, multi-store membership and scheduled next-week generation. This foundation does not yet create a valid roster.
+## Working features
+- Email/password manager accounts and authenticated routes.
+- Company/store workspace setup with multiple store support.
+- Employee creation, bulk add, role, availability and weekly hour limits.
+- Configurable shift templates and total staffing requirements.
+- Role-specific staffing minimums per shift, using the store's configured positions.
+- Weekly roster generation with consecutive days off, availability checks, one shift per day, weekly hour limits, at least 10 hours between shifts and forward-only shift rotation.
+- Staffing gaps are displayed rather than silently filled.
+- Draft schedules are saved atomically. A failed save does not delete the previous draft.
+- Manager approval status and print / Save as PDF.
+
+## Scheduling notes
+The roster generator is deterministic; AI is not allowed to override availability, role requirements or hour limits. Role minimums are configured in the Schedule page and apply to all seven days. The current generator is a practical heuristic, not a mathematical optimizer. Managers must review every draft before approval.
+
+Shift paid hours subtract a 30-minute break for shifts lasting at least six hours. Confirm local labour rules and the store's break policy before using real staff schedules.
 
 ## Setup
 1. Create a Supabase project.
-2. Run `database/schema.sql` in Supabase SQL Editor.
-3. In Supabase Authentication, enable Email and create a manager user.
-4. Copy `.env.example` to `.env.local` and fill in the Supabase project URL and anon key.
-5. Install Node.js 20.9+ then run `npm install` and `npm run dev`.
-6. Open `http://localhost:3000`, sign in and add employees.
+2. Configure the database using the migrations in Supabase and the current schema.
+3. Enable Email authentication and create a manager account.
+4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`.
+5. Install Node.js 20.9+ and run `npm install`, then `npm run dev`.
+6. Open `http://localhost:3000`, sign in and create a workspace.
 
-## Deploy
-Upload the project files to your GitHub repository root, connect that repository to Vercel, and configure the same environment variables in Vercel.
+## Deployment
+Connect the GitHub repository to Vercel and configure the same Supabase environment variables in the project settings. Every push to `main` triggers the connected production deployment.
 
-Keep `.env.local` and all API keys out of GitHub. Add `XAI_API_KEY` only as a server-side environment variable when Grok integration is implemented.
+Keep `.env.local`, Supabase service-role keys and all provider API keys out of GitHub. Any future Grok integration must keep its API key server-side and must never be responsible for enforcing scheduling rules.
 
-Use fictional employee information until the store authorizes a pilot and the processing of real staff data.
+## Pilot safety
+Use fictional employee records until the store has authorized a pilot and the processing of staff information. Confirm role names, shift times, staffing requirements, break rules and labour-law compliance with the store manager before publishing a real roster.
