@@ -11,7 +11,8 @@ export default function Employees() {
   const [store, setStore] = useState<ActiveStore | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [rows, setRows] = useState<Emp[]>([]);
-  const [name, setName] = useState("");\n  const [whatsappPhone, setWhatsappPhone] = useState("");
+  const [name, setName] = useState("");
+  const [whatsappPhone, setWhatsappPhone] = useState("");
   const [role, setRole] = useState("");
   const [hours, setHours] = useState(40);
   const [avail, setAvail] = useState<string[]>(days);
@@ -74,7 +75,8 @@ export default function Employees() {
     if (!user) { setMsg("Please sign in again."); return; }
     const out: any[] = [];
     const bad: string[] = [];
-    for (const line of bulk.split("\n").map(l => l.trim()).filter(Boolean)) {
+    for (const line of bulk.split("
+").map(l => l.trim()).filter(Boolean)) {
       const [n, p] = line.split(",").map(x => x.trim());
       const pos = roles.find(r => r.toLowerCase() === (p || "").toLowerCase()) || (p ? "" : roles[0]);
       if (!n || !pos) { bad.push(line); continue; }
