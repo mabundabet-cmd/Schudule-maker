@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
-import {createClient} from "@/lib/supabase/server";\nimport {createClient as createAdminClient} from "@supabase/supabase-js";
+import {createClient} from "@/lib/supabase/server";
+import {createClient as createAdminClient} from "@supabase/supabase-js";
 import {encryptWhatsAppToken} from "@/lib/whatsapp";
 export const runtime="nodejs";
 export async function POST(request:Request){
