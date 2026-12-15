@@ -117,6 +117,8 @@ export default function Employees() {
         <form onSubmit={add}>
           <label>Full name</label>
           <input required value={name} onChange={e => setName(e.target.value)} placeholder="Employee full name" />
+          <label>WhatsApp number (include country code, e.g. +27...)</label>
+          <input type="tel" value={whatsappPhone} onChange={e => setWhatsappPhone(e.target.value)} placeholder="+27 82 123 4567" />
           <label>Position</label>
           <select value={role} onChange={e => setRole(e.target.value)}>{roles.map(x => <option key={x}>{x}</option>)}</select>
           <label>Maximum planned hours per week</label>
