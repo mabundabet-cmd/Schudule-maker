@@ -11,7 +11,7 @@ export async function POST(request:Request){
  let body:{storeId?:string;weekStart?:string;question?:string};
  try{body=await request.json()}catch{return NextResponse.json({error:"Send valid JSON."},{status:400})}
  const {storeId,weekStart,question}=body;
- if(!storeId||!question?.trim()||question.length>3000)return NextResponse.json({error:"Store, question and a question under 3,000 characters are required."},{status:400});
+ if(typeof storeId!=="string"||!storeId.trim()||typeof question!=="string"||!question.trim()||question.length>3000)return NextResponse.json({error:"Store, question and a question under 3,000 characters are required."},{status:400});
  if(weekStart&&(!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)||new Date(weekStart+"T00:00:00Z").getUTCDay()!==1))return NextResponse.json({error:"Week must start on a Monday."},{status:400});
  const {data:member}=await db.from("store_members").select("store_id").eq("store_id",storeId).eq("user_id",user.id).maybeSingle();
  if(!member)return NextResponse.json({error:"You do not have access to this store."},{status:403});
@@ -51,7 +51,6 @@ export async function POST(request:Request){
   })
  });
  if(!upstream.ok){
-  const detail=await upstream.text().catch(()=>"");
   return NextResponse.json({error:upstream.status===401?"Grok API key was rejected. Check XAI_API_KEY.":upstream.status===429?"Grok rate limit or usage limit reached.": "Grok request failed ("+upstream.status+")."}, {status:502});
  }
  const data=await upstream.json();
