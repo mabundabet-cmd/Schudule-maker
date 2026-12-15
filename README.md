@@ -20,7 +20,7 @@ Shift paid hours subtract a 30-minute break for shifts lasting at least six hour
 
 ## Setup
 1. Create a Supabase project.
-2. For a fresh project, run `database/schema.sql` once, then apply every SQL file in `database/migrations/` in filename order. Existing production projects should apply only new migrations.
+2. For a fresh project, run `database/schema.sql` once, then apply these migrations in this order: `20261215_schedule_drafts_and_approval.sql`, `20261215_enforce_schedule_approval_rules.sql`, `20261215_correct_schedule_approval_validation.sql` (if present), `20261215_cleanup_duplicate_indexes.sql`, `20261215_enforce_store_roles_and_shift_integrity.sql`, and `20261215_index_store_position_foreign_keys.sql`. Existing production projects should not rerun the baseline; the connected project already has its migrations applied.
 3. Enable Email authentication and create a manager account.
 4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Add `XAI_API_KEY` only if you want the optional Grok assistant; the default model is `grok-4.7`.
 5. Install Node.js 20.9+ and run `npm install`, then `npm run dev`.
@@ -29,7 +29,7 @@ Shift paid hours subtract a 30-minute break for shifts lasting at least six hour
 ## Deployment
 Connect the GitHub repository to Vercel and configure the same Supabase environment variables in the project settings. Every push to `main` triggers the connected production deployment.
 
-Keep `.env.local`, Supabase service-role keys and all provider API keys out of GitHub. Set `XAI_API_KEY` in Vercel Project Settings → Environment Variables for Production (and Preview if needed). Never use a `NEXT_PUBLIC_` prefix for the Grok key.
+Keep `.env.local`, Supabase service-role keys and all provider API keys out of GitHub. Set `XAI_API_KEY` in Vercel Project Settings → Environment Variables for Production (and Preview if needed). Never use a `NEXT_PUBLIC_` prefix for the Grok key. Grok API calls are not free and are made only when a manager submits a question.
 
 ## Pilot safety
 Use fictional employee records until the store has authorized a pilot and the processing of staff information. Confirm role names, shift times, staffing requirements, break rules and labour-law compliance with the store manager before publishing a real roster.
