@@ -1,114 +1,39 @@
 "use client";
-import {useEffect, useState} from "react";
+import {useEffect,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
-import {getActiveStore, type ActiveStore} from "@/lib/store";
-import {DAY_NAMES, addDays, generateSchedule, nextMonday, shiftHours, type Entry, type Gap, type GenEmployee, type GenShift} from "@/lib/generate";
-
-type Emp = GenEmployee & {position: string};
-
-export default function SchedulePage() {
-  const db = createClient();
-  const [store, setStore] = useState<ActiveStore | null>(null);
-  const [emps, setEmps] = useState<Emp[]>([]);
-  const [shifts, setShifts] = useState<GenShift[]>([]);
-  const [week, setWeek] = useState(nextMonday());
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [gaps, setGaps] = useState<Gap[]>([]);
-  const [saved, setSaved] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      const s = await getActiveStore(db, new URLSearchParams(location.search).get("s"));
-      if (!s) { location.href = "/onboarding"; return; }
-      setStore(s);
-      const [e, t] = await Promise.all([
-        db.from("employees").select("id,full_name,position,max_weekly_hours,availability").eq("store_id", s.id).eq("is_active", true).order("full_name"),
-        db.from("shift_templates").select("id,name,start_time,end_time,required_staff").eq("store_id", s.id).order("start_time"),
-      ]);
-      setEmps((e.data || []) as Emp[]);
-      setShifts(((t.data || []) as GenShift[]).map(x => ({...x, start_time: String(x.start_time).slice(0, 5), end_time: String(x.end_time).slice(0, 5)})));
-    })();
-  }, []);
-
-  useEffect(() => { if (store) loadSaved(store.id, week); }, [store, week]);
-
-  async function loadSaved(storeId: string, w: string) {
-    setGaps([]); setSaved(false);
-    const {data: sc} = await db.from("schedules").select("id").eq("store_id", storeId).eq("week_start", w).maybeSingle();
-    if (!sc) { setEntries([]); return; }
-    const {data} = await db.from("schedule_entries").select("employee_id,shift_id,work_date").eq("schedule_id", sc.id);
-    setEntries((data || []).map((r: any) => ({employee_id: r.employee_id, shift_id: r.shift_id, day: Math.round((Date.parse(r.work_date) - Date.parse(w)) / 86400000)})));
-    setSaved(true);
-  }
-
-  async function setRequired(id: string, n: number) {
-    const v = Math.max(0, Math.min(200, n || 0));
-    setShifts(list => list.map(s => s.id === id ? {...s, required_staff: v} : s));
-    const {error} = await db.from("shift_templates").update({required_staff: v}).eq("id", id);
-    if (error) setMsg(error.message);
-  }
-
-  async function generate() {
-    if (!store) return;
-    setMsg("");
-    if (!emps.length) { setMsg("Add employees first."); return; }
-    if (!shifts.length) { setMsg("This store has no shift times."); return; }
-    setBusy(true);
-    const r = generateSchedule(emps, shifts, week);
-    const {data: old} = await db.from("schedules").select("id").eq("store_id", store.id).eq("week_start", week).maybeSingle();
-    if (old) await db.from("schedules").delete().eq("id", old.id);
-    const {data: sc, error} = await db.from("schedules").insert({store_id: store.id, week_start: week}).select("id").single();
-    if (error || !sc) { setBusy(false); setMsg(error?.message || "Could not save the schedule."); return; }
-    const rows = r.entries.map(x => ({schedule_id: sc.id, store_id: store.id, employee_id: x.employee_id, shift_id: x.shift_id, work_date: addDays(week, x.day)}));
-    if (rows.length) {
-      const {error: e2} = await db.from("schedule_entries").insert(rows);
-      if (e2) { setBusy(false); setMsg(e2.message); return; }
-    }
-    setEntries(r.entries); setGaps(r.gaps); setSaved(true); setBusy(false);
-    setMsg(r.gaps.length ? "Schedule created, but some shifts are short of staff (see below)." : "Schedule created.");
-  }
-
-  const shiftById = new Map(shifts.map(s => [s.id, s]));
-  const cell = (empId: string, d: number) => entries.find(x => x.employee_id === empId && x.day === d);
-  const weekHours = (empId: string) => entries.filter(x => x.employee_id === empId).reduce((a, x) => a + (shiftById.get(x.shift_id) ? shiftHours(shiftById.get(x.shift_id)!) : 0), 0);
-
-  return <>
-    <header className="header"><div className="headerinner"><h1>Schedule{store ? ` - ${store.name}` : ""}</h1><a href={store ? `/dashboard?s=${store.id}` : "/dashboard"} style={{color: "white"}}>Dashboard</a></div></header>
-    <main className="shell">
-      <section className="card noprint">
-        <h2>People needed per shift</h2>
-        <p className="muted">How many people must work each shift, every day.</p>
-        {shifts.map(s => <div key={s.id} style={{display: "flex", alignItems: "center", gap: 10, marginBottom: 6}}>
-          <span style={{flex: 1}}>{s.name} <span className="muted">{s.start_time}-{s.end_time}</span></span>
-          <input type="number" min={0} max={200} style={{width: 80, margin: 0}} value={s.required_staff} onChange={e => setRequired(s.id, +e.target.value)} />
-        </div>)}
-        <label>Week starting (Monday)</label>
-        <input type="date" value={week} onChange={e => e.target.value && setWeek(e.target.value)} />
-        <button onClick={generate} disabled={busy}>{busy ? "Creating..." : saved ? "Create again" : "Create schedule"}</button>
-        <p className="muted">{msg}</p>
-        <p className="muted">{emps.length} active employees. Rules used: every person gets 2 days off in a row, shifts only move forward (Morning, then Afternoon, then Night) so people can rest, weekends are always staffed, only available days, max weekly hours, 10 hours rest between shifts, one shift per day.</p>
-      </section>
-      {gaps.length > 0 && <section className="card noprint">
-        <h3>Short of staff</h3>
-        {gaps.map((g, i) => <p key={i} className="error" style={{margin: "4px 0"}}>{DAY_NAMES[g.day]} {shiftById.get(g.shift_id)?.name}: need {g.missing} more</p>)}
-        <p className="muted">Add more employees, raise their maximum hours or availability, or lower the people needed.</p>
-      </section>}
-      {entries.length > 0 && <section className="card">
-        <div className="noprint" style={{display: "flex", justifyContent: "space-between"}}><h2>Week of {week}</h2><button className="secondary" onClick={() => window.print()}>Print / Save PDF</button></div>
-        <div style={{overflowX: "auto"}}><table>
-          <thead><tr><th>Name</th>{DAY_NAMES.map((d, i) => <th key={d}>{d}<br /><span className="muted">{addDays(week, i).slice(5)}</span></th>)}<th>Hours</th></tr></thead>
-          <tbody>{emps.map(e => <tr key={e.id}>
-            <td>{e.full_name}<br /><span className="muted">{e.position}</span></td>
-            {DAY_NAMES.map((d, i) => {
-              const c = cell(e.id, i); const sh = c ? shiftById.get(c.shift_id) : null;
-              return <td key={d} style={{whiteSpace: "nowrap"}}>{sh ? <>{sh.start_time}-{sh.end_time}<br /><span className="muted">{sh.name}</span></> : <span className="muted">FREE</span>}</td>;
-            })}
-            <td>{weekHours(e.id).toFixed(1)}</td>
-          </tr>)}</tbody>
-        </table></div>
-      </section>}
-    </main>
-  </>;
+import {getActiveStore,type ActiveStore} from "@/lib/store";
+import {DAY_NAMES,addDays,generateSchedule,nextMonday,shiftHours,type Entry,type Gap,type GenEmployee,type GenRequirement,type GenShift} from "@/lib/generate";
+type Requirement=GenRequirement&{id:string};
+export default function SchedulePage(){
+ const db=createClient(),[store,setStore]=useState<ActiveStore|null>(null),[emps,setEmps]=useState<GenEmployee[]>([]),[shifts,setShifts]=useState<GenShift[]>([]),[requirements,setRequirements]=useState<Requirement[]>([]);
+ const [week,setWeek]=useState(nextMonday()),[entries,setEntries]=useState<Entry[]>([]),[gaps,setGaps]=useState<Gap[]>([]),[saved,setSaved]=useState(false),[scheduleId,setScheduleId]=useState(""),[status,setStatus]=useState<"draft"|"approved">("draft"),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
+ const [reqShift,setReqShift]=useState(""),[reqPosition,setReqPosition]=useState(""),[reqCount,setReqCount]=useState(1);
+ useEffect(()=>{(async()=>{const s=await getActiveStore(db,new URLSearchParams(location.search).get("s"));if(!s){location.href="/onboarding";return}setStore(s);
+ const [e,t,p,r]=await Promise.all([db.from("employees").select("id,full_name,position,max_weekly_hours,availability").eq("store_id",s.id).eq("is_active",true).order("full_name"),db.from("shift_templates").select("id,name,start_time,end_time,required_staff").eq("store_id",s.id).order("start_time"),db.from("positions").select("name").eq("store_id",s.id).order("sort_order"),db.from("shift_requirements").select("id,shift_id,days,position,count").eq("store_id",s.id)]);
+ setEmps((e.data||[]) as GenEmployee[]);const ts=((t.data||[]) as GenShift[]).map(x=>({...x,start_time:String(x.start_time).slice(0,5),end_time:String(x.end_time).slice(0,5)}));setShifts(ts);setReqShift(ts[0]?.id||"");setReqPosition(p.data?.[0]?.name||"");setRequirements((r.data||[]) as Requirement[]);
+ })()},[]);
+ useEffect(()=>{if(store)loadSaved(store.id,week)},[store,week]);
+ async function loadSaved(storeId:string,w:string){setGaps([]);setSaved(false);setScheduleId("");setStatus("draft");const {data:sc,error}=await db.from("schedules").select("id,status").eq("store_id",storeId).eq("week_start",w).maybeSingle();if(error){setMsg(error.message);return}if(!sc){setEntries([]);return}const {data,error:e}=await db.from("schedule_entries").select("employee_id,shift_id,work_date").eq("schedule_id",sc.id);if(e){setMsg(e.message);return}setEntries((data||[]).map((r:any)=>({employee_id:r.employee_id,shift_id:r.shift_id,day:Math.round((Date.parse(r.work_date)-Date.parse(w))/86400000)})));setScheduleId(sc.id);setStatus(sc.status||"draft");setSaved(true)}
+ async function setRequired(id:string,n:number){const v=Math.max(0,Math.min(200,n||0));setShifts(a=>a.map(s=>s.id===id?{...s,required_staff:v}:s));const {error}=await db.from("shift_templates").update({required_staff:v}).eq("id",id);if(error)setMsg(error.message)}
+ async function addRequirement(){if(!store||!reqShift||!reqPosition)return;const {data,error}=await db.from("shift_requirements").insert({store_id:store.id,shift_id:reqShift,days:DAY_NAMES,position:reqPosition,count:reqCount}).select("id,shift_id,days,position,count").single();if(error){setMsg(error.message);return}setRequirements(a=>[...a,data as Requirement]);setMsg("Role requirement saved")}
+ async function removeRequirement(id:string){const {error}=await db.from("shift_requirements").delete().eq("id",id);if(error){setMsg(error.message);return}setRequirements(a=>a.filter(r=>r.id!==id))}
+ async function generate(){if(!store)return;setMsg("");if(status==="approved"){setMsg("Approved schedules cannot be replaced.");return}if(!emps.length||!shifts.length){setMsg("Add employees and shift times first.");return}setBusy(true);try{const result=generateSchedule(emps,shifts,week,requirements);const rows=result.entries.map(x=>({employee_id:x.employee_id,shift_id:x.shift_id,work_date:addDays(week,x.day)}));const {data,error}=await db.rpc("replace_schedule_draft",{p_store_id:store.id,p_week_start:week,p_entries:rows});if(error)throw error;setEntries(result.entries);setGaps(result.gaps);setScheduleId(data);setStatus("draft");setSaved(true);setMsg(result.gaps.length?"Draft saved with staffing gaps. Resolve them before approval.":"Draft saved. Review it before approval.")}catch(e){setMsg(e instanceof Error?e.message:"Could not save the draft. Existing draft data was protected.")}finally{setBusy(false)}}
+ async function approve(){if(!scheduleId||gaps.length){setMsg("Resolve all staffing gaps before approval.");return}const {data:{user}}=await db.auth.getUser();if(!user){setMsg("Please sign in again.");return}const {error}=await db.from("schedules").update({status:"approved",approved_by:user.id,approved_at:new Date().toISOString()}).eq("id",scheduleId).eq("status","draft");if(error){setMsg(error.message);return}setStatus("approved");setMsg("Schedule approved")}
+ const shiftById=new Map(shifts.map(s=>[s.id,s])),positions=[...new Set(emps.map(e=>e.position).filter(Boolean))];
+ const cell=(id:string,d:number)=>entries.find(x=>x.employee_id===id&&x.day===d),weekHours=(id:string)=>entries.filter(x=>x.employee_id===id).reduce((n,x)=>n+(shiftById.get(x.shift_id)?shiftHours(shiftById.get(x.shift_id)!):0),0);
+ return <><header className="header"><div className="headerinner"><h1>Schedule{store?" - "+store.name:""}</h1><a href={store?"/dashboard?s="+store.id:"/dashboard"} style={{color:"white"}}>Dashboard</a></div></header><main className="shell">
+ <section className="card noprint"><h2>Weekly staffing</h2><p className="muted">Set total headcount and role minimums for each shift.</p>
+ {shifts.map(s=><div key={s.id} style={{display:"flex",alignItems:"center",gap:10,marginBottom:6}}><span style={{flex:1}}>{s.name} <span className="muted">{s.start_time}-{s.end_time}</span></span><input aria-label={s.name+" total staff"} type="number" min={0} max={200} style={{width:80,margin:0}} value={s.required_staff} onChange={e=>setRequired(s.id,+e.target.value)} disabled={status==="approved"}/></div>)}
+ <h3>Role coverage requirements</h3><p className="muted">Each rule applies every day. Matching positions are assigned first.</p><div className="row" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+ <select value={reqShift} onChange={e=>setReqShift(e.target.value)} disabled={status==="approved"}>{shifts.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+ <select value={reqPosition} onChange={e=>setReqPosition(e.target.value)} disabled={status==="approved"}>{positions.map(p=><option key={p} value={p}>{p}</option>)}</select>
+ <input type="number" min={1} max={100} value={reqCount} onChange={e=>setReqCount(Math.max(1,+e.target.value))} style={{width:85}} disabled={status==="approved"}/>
+ <button type="button" onClick={addRequirement} disabled={status==="approved"||!positions.length}>Add rule</button></div>
+ {requirements.map(r=><div key={r.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",padding:"6px 0",borderBottom:"1px solid #eee"}}><span>{shiftById.get(r.shift_id)?.name}: {r.count} × {r.position||"Any role"} <span className="muted">({(r.days||[]).join(", ")})</span></span><button type="button" className="secondary" onClick={()=>removeRequirement(r.id)} disabled={status==="approved"}>Remove</button></div>)}
+ <label>Week starting (Monday)</label><input type="date" value={week} onChange={e=>e.target.value&&setWeek(e.target.value)} disabled={status==="approved"}/>
+ <button onClick={generate} disabled={busy||status==="approved"}>{busy?"Saving draft...":saved?"Regenerate draft":"Generate draft"}</button>{saved&&status==="draft"&&<button className="secondary" onClick={approve} disabled={busy||gaps.length>0} style={{marginLeft:8}}>Approve schedule</button>}
+ <p className="muted">{status==="approved"?"Approved schedule":saved?"Draft schedule":"No saved schedule"}{msg?" · "+msg:""}</p><p className="muted">{emps.length} active employees. Rules: two consecutive days off, availability, configured role matching, weekly hour limits, 10 hours rest and one shift per day. Approval is a separate manager action.</p></section>
+ {gaps.length>0&&<section className="card noprint"><h3>Staffing gaps</h3>{gaps.map((g,i)=><p key={i} className="error" style={{margin:"4px 0"}}>{DAY_NAMES[g.day]} {shiftById.get(g.shift_id)?.name}: need {g.missing} more{g.position?" ("+g.position+")":""}</p>)}<p className="muted">Approval is blocked until these gaps are resolved.</p></section>}
+ {entries.length>0&&<section className="card"><div className="noprint" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><h2>Week of {week} · {status.toUpperCase()}</h2><button className="secondary" onClick={()=>window.print()}>Print / Save PDF</button></div><div style={{overflowX:"auto"}}><table><thead><tr><th>Name</th>{DAY_NAMES.map((d,i)=><th key={d}>{d}<br/><span className="muted">{addDays(week,i).slice(5)}</span></th>)}<th>Hours</th></tr></thead><tbody>{emps.map(e=><tr key={e.id}><td>{e.full_name}<br/><span className="muted">{e.position}</span></td>{DAY_NAMES.map((d,i)=>{const c=cell(e.id,i),sh=c?shiftById.get(c.shift_id):null;return <td key={d} style={{whiteSpace:"nowrap"}}>{sh?<>{sh.start_time}-{sh.end_time}<br/><span className="muted">{sh.name}</span></>:<span className="muted">OFF</span>}</td>})}<td>{weekHours(e.id).toFixed(1)}</td></tr>)}</tbody></table></div></section>}
+ </main></>;
 }
