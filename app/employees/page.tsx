@@ -16,7 +16,8 @@ export default function Employees() {
   const [hours, setHours] = useState(40);
   const [avail, setAvail] = useState<string[]>(days);
   const [msg, setMsg] = useState("");
-  const [bulk, setBulk] = useState("");\n  const [newRole, setNewRole] = useState("");
+  const [bulk, setBulk] = useState("");
+  const [newRole, setNewRole] = useState("");
 
   async function load(storeId: string) {
     const {data, error} = await db.from("employees").select("*").eq("store_id", storeId).order("full_name");
