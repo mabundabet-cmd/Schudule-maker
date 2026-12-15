@@ -16,7 +16,7 @@ export default function Employees() {
   const [hours, setHours] = useState(40);
   const [avail, setAvail] = useState<string[]>(days);
   const [msg, setMsg] = useState("");
-  const [bulk, setBulk] = useState("");
+  const [bulk, setBulk] = useState("");\n  const [newRole, setNewRole] = useState("");
 
   async function load(storeId: string) {
     const {data, error} = await db.from("employees").select("*").eq("store_id", storeId).order("full_name");
@@ -35,6 +35,25 @@ export default function Employees() {
       load(s.id);
     })();
   }, []);
+
+  async function addPosition() {
+    if (!store || !newRole.trim()) return;
+    const clean = newRole.trim();
+    if (roles.some(r => r.toLowerCase() === clean.toLowerCase())) { setMsg("That position already exists."); return; }
+    const {error} = await db.from("positions").insert({store_id: store.id, name: clean, sort_order: roles.length});
+    if (error) setMsg(error.message); else { setRoles(v => [...v, clean]); setNewRole(""); setMsg("Position added."); }
+  }
+
+  async function changePosition(id: string, position: string) {
+    const {error} = await db.from("employees").update({position}).eq("id", id);
+    if (error) setMsg(error.message); else { setRows(v => v.map(x => x.id === id ? {...x, position} : x)); setMsg("Employee position updated."); }
+  }
+
+  async function changeHours(id: string, value: number) {
+    const max_weekly_hours = Math.max(1, Math.min(70, value || 1));
+    const {error} = await db.from("employees").update({max_weekly_hours}).eq("id", id);
+    if (error) setMsg(error.message); else { setRows(v => v.map(x => x.id === id ? {...x, max_weekly_hours} : x)); setMsg("Weekly hours updated."); }
+  }
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -78,6 +97,15 @@ export default function Employees() {
     <header className="header"><div className="headerinner"><h1>Employees{store ? ` - ${store.name}` : ""}</h1><a href={store ? `/dashboard?s=${store.id}` : "/dashboard"} style={{color: "white"}}>Dashboard</a></div></header>
     <main className="shell">
       <section className="card">
+        <h2>Manage positions</h2>
+        <p className="muted">Add the job titles used at this store. Then assign each employee to the correct position below.</p>
+        <p>{roles.join(" · ")}</p>
+        <div style={{display:"flex",gap:8}}>
+          <input value={newRole} onChange={e => setNewRole(e.target.value)} placeholder="New position title" />
+          <button type="button" onClick={addPosition} disabled={!newRole.trim()}>Add position</button>
+        </div>
+      </section>
+      <section className="card">
         <h2>Add employee</h2>
         <form onSubmit={add}>
           <label>Full name</label>
@@ -101,7 +129,7 @@ export default function Employees() {
       <section className="card">
         <h2>Employees ({rows.length})</h2>
         <div style={{overflowX: "auto"}}><table><thead><tr><th>Name</th><th>Position</th><th>Max hours</th><th>Availability</th><th></th></tr></thead>
-          <tbody>{rows.map(e => <tr key={e.id}><td>{e.full_name}</td><td>{e.position}</td><td>{e.max_weekly_hours}</td><td>{(e.availability || []).join(", ")}</td><td><button className="secondary" onClick={() => del(e.id)}>Delete</button></td></tr>)}</tbody></table></div>
+          <tbody>{rows.map(e => <tr key={e.id}><td>{e.full_name}</td><td><select aria-label={"Position for "+e.full_name} value={e.position} onChange={ev => changePosition(e.id, ev.target.value)}>{roles.map(r => <option key={r} value={r}>{r}</option>)}</select></td><td><input aria-label={"Maximum weekly hours for "+e.full_name} type="number" min="1" max="70" defaultValue={e.max_weekly_hours} onBlur={ev => Number(ev.target.value)!==e.max_weekly_hours && changeHours(e.id, Number(ev.target.value))} style={{width:78,margin:0}} /></td><td>{(e.availability || []).join(", ")}</td><td><button className="secondary" onClick={() => del(e.id)}>Delete</button></td></tr>)}</tbody></table></div>
       </section>
     </main>
   </>;
