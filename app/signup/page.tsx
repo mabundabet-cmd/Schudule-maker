@@ -31,9 +31,9 @@ export default function Signup() {
 
   return <>
     <header className="header"><div className="headerinner"><h1>Schedule Maker</h1></div></header>
-    <main className="shell">
-      <section className="card" style={{maxWidth: 430, margin: "40px auto"}}>
-        <h2>Create your account</h2>
+    <main className="auth-shell">
+      <section className="auth-card"><div className="dash-eyebrow">Start planning smarter</div>
+        <h2>Create your workspace.</h2><p className="muted">Set up your manager account and bring your team schedule into one place.</p>
         {done ? <>
           <p>Check your email and tap the confirmation link. After that you will set up your company and store.</p>
           <p className="muted">No email? Check spam, or try again in a few minutes.</p>
