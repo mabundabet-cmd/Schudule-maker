@@ -12,7 +12,7 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
   if (!stores.length) redirect("/onboarding");
   const store = (await getActiveStore(db, s))!;
   const [emp, pos, sh] = await Promise.all([
-    db.from("employees").select("*", {count: "exact", head: true}).eq("store_id", store.id),
+    db.from("employees").select("*", {count: "exact", head: true}).eq("store_id", store.id).eq("is_active", true),
     db.from("positions").select("*", {count: "exact", head: true}).eq("store_id", store.id),
     db.from("shift_templates").select("*", {count: "exact", head: true}).eq("store_id", store.id),
   ]);
