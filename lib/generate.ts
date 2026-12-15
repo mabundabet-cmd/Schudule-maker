@@ -1,4 +1,4 @@
-export type GenEmployee = {id:string; full_name:string; position:string; max_weekly_hours:number; availability:string[]};
+export type GenEmployee = {id:string; full_name:string; position:string; max_weekly_hours:number; availability:string[]; requested_off_dates?:string[]};
 export type GenShift = {id:string; name:string; start_time:string; end_time:string; required_staff:number};
 export type GenRequirement = {shift_id:string; days:string[]; position:string|null; count:number};
 export type Entry = {employee_id:string; day:number; shift_id:string};
@@ -55,7 +55,7 @@ export function generateSchedule(employees:GenEmployee[],shifts:GenShift[],weekS
       for(const slot of slots){
         const k=idxOf.get(sh.id)!;const h=shiftHours(sh);
         const candidates=staff.filter(e=>
-          !today.has(e.id)&&!isOff(e,d)&&e.availability.includes(DAY_NAMES[d])&&
+          !today.has(e.id)&&!isOff(e,d)&&e.availability.includes(DAY_NAMES[d])&&\n          !(weekStart&&e.requested_off_dates?.includes(addDays(weekStart,d)))&&
           (!slot.position||e.position===slot.position)&&
           (hours.get(e.id)||0)+h<=e.max_weekly_hours&&restOk(e,d,sh)&&forwardOk(e,d,k)
         );
