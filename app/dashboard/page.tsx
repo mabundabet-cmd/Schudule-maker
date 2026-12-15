@@ -41,7 +41,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{s?
    <section className="dash-actions">
     <Link className="dash-action" href={`/schedule?s=${store.id}`}><div className="dash-action-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 9h18M8 13h3M8 17h3M14 13h3M14 17h3"/></svg></div><div><h3>Weekly schedule</h3><p>Generate, adjust and approve your team's weekly shifts.</p></div><span className="dash-arrow">↗</span></Link>
     <Link className="dash-action" href={`/employees?s=${store.id}`}><div className="dash-action-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 2.8-5.5 6.5-5.5s6 2 6.5 5.5M16 5.5a3 3 0 010 5.8M17 15c2.6.5 4.1 2.1 4.5 5"/></svg></div><div><h3>Manage employees</h3><p>Add team members, assign roles and update availability.</p></div><span className="dash-arrow">↗</span></Link>
-   </section><p className="muted" style={{textAlign:"center",marginTop:28}}>A clearer week starts here.</p>
+   <Link className="dash-action" href={`/requests?s=${store.id}`}><div className="dash-action-icon">✉</div><div><h3>Time-off requests & WhatsApp</h3><p>Connect this store’s WhatsApp number and review staff day-off requests.</p></div><span className="dash-arrow">↗</span></Link></section><p className="muted" style={{textAlign:"center",marginTop:28}}>A clearer week starts here.</p>
   </main>
  </>;
 }
